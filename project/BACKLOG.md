@@ -108,7 +108,7 @@ field-test feedback (`Vtisi testne aplikacije motenj`).
 - **Discussion:** none yet.
 
 ### TB-62 · Gradle 8.14 cannot run on Java 25, so Android builds are pinned to Temurin 21
-`🔧 Chore` · `P3` · `Todo` · Reporter: Claude (2026-11-20, Android Studio update, claude general CG-28) · Updated: 2026-11-20
+`🔧 Chore` · `P3` · `Todo` · Reporter: Claude (2026-11-20, Android Studio update, claude general CG-28) · Updated: 2026-12-14
 - **Problem:** [`gradle-wrapper.properties`](../android/gradle/wrapper/gradle-wrapper.properties) pins Gradle 8.14
   (AGP 8.11.1, Kotlin 2.2.20, target Java 17). Gradle 8.14 runs on Java 24 at most; Java 25 needs Gradle 9.1.0 or
   later (Gradle's compatibility matrix). Android Studio bundles JBR 25 from 2026.1.3 on, and Flutter builds with
@@ -118,7 +118,32 @@ field-test feedback (`Vtisi testne aplikacije motenj`).
   Do it with the next Flutter upgrade (3.41.4 today; flutter_appauth 13 needs 3.44, ARCHITECTURE § sign-in), whose
   own minimum Gradle and AGP versions apply then. Prove it with a release AAB on the emulator and the A56 before the
   next Play upload.
-- **Not urgent:** Temurin 21 is an LTS with updates until 2029-12-31 (endoflife.date, 2026-11-20).
+- **Not urgent:** Temurin 21 is an LTS with updates until 2029-12-31 (endoflife.date, 2026-11-20). Flutter has
+  published no security advisory for 3.41.x (github.com/flutter/flutter/security/advisories, 2026-12-14).
+- **Plan (2026-12-14): Flutter 3.41.4 → the latest 3.50 patch (3.50.3 on 2026-12-14), never 3.50.0.** Sources:
+  docs.flutter.dev breaking changes "Raised minimum Android build tool versions", "Flutter Gradle plugin Variant
+  API", "Migrate to built-in Kotlin", "Material UI and Cupertino UI", and the 3.50.0 release notes, read 2026-12-14.
+  Read the built-in Kotlin and Material guides in full before starting; parts of this plan rest on summaries of them.
+  1. **Timing.** This Mac has one Flutter SDK, shared with kolpa_alert_app (KZ-11 there). Once it is on 3.50,
+     neither app builds until its Android setup is migrated, so upgrade when neither app has a release or hotfix
+     pending, and migrate both in the same session. Kolpa goes first; this app follows.
+  2. **SDK.** `flutter upgrade` to the latest 3.50 patch. 3.50.1 fixes three Android regressions of 3.50.0.
+  3. **Android build tools.** `flutter upgrade` does not change `android/`. 3.50 rejects AGP below 9.1.1 (template
+     default 9.3.1; AGP 10 unsupported) and Gradle below 9.3.1 (template default 9.5.0); it needs Java 17 or later.
+     Raise AGP in [`settings.gradle.kts`](../android/settings.gradle.kts) and Gradle in `gradle-wrapper.properties`.
+  4. **Kotlin.** [`android/app/build.gradle.kts`](../android/app/build.gradle.kts) applies `id("kotlin-android")`,
+     which is rejected with `android.newDsl=true`. Move to AGP's built-in Kotlin per the Flutter guide, or check that
+     the plugin still works with the new DSL off; KGP 2.2.20 is below the 2.4.10 Flutter checks when KGP is applied.
+  5. **flutter_appauth.** 3.44+ unblocks flutter_appauth 13 (pinned `^12.1.0` today). Optional in this item; if
+     taken, prove sign-in on the emulator and the A56 (ARCHITECTURE § sign-in).
+  6. **iOS.** 3.50's notes raise "minimum iOS version from 13 to 15" for native assets; the app targets iOS 13.0
+     (Runner project). Whether the app's own target must move: `STATUS: UNKNOWN – REQUIRES CONFIRMATION` — settle it
+     on the first iOS build.
+  7. **Out of scope.** Material and Cupertino are deprecated inside the SDK in favour of the `material_ui` and
+     `cupertino_ui` packages (`dart fix --apply --code=migrate_design_widgets`). Warnings only; a separate item.
+  8. **Prove and close.** Release AAB on the emulator and the A56. The `jdk-dir` pin is machine-wide: clear it once
+     both apps build on Java 25, then update DEPLOYMENT §2 here, DEPLOYMENT §3 in kolpa_alert_app, and the global
+     memory note on Temurin 21.
 - **Discussion:** none yet.
 
 ### TB-61 · Android backup is left at its default, Play Console two-step is unconfirmed, and no code scan covers the app
