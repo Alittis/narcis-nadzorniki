@@ -22,6 +22,12 @@ field-test feedback (`Vtisi testne aplikacije motenj`).
 
 ## Open
 
+### TB-65 · Izvedena opravila — record executed land-management tasks from the field (narcis-vibed NV-721, NV-717) · P1 · Todo
+- **Required** (TRŠCA projektna naloga §2.2 app 1, owner 2026-12-15: Terenska beležnica is the report's mobile part, Android only; iOS agreed not built yet): record the date and location of executed tasks (mowing, removing overgrowth, mulching), picking the place from a list or by GPS; record the machine's track to form the polygon of the worked area; add notes and photos; work offline and sync.
+- **Reuse:** the offline queue and sync model (ARCHITECTURE §13), the obhod GPS tracker (§16–17) for the machine track, the photo pipeline (EXIF stripped).
+- **Depends on** the server side, narcis-vibed NV-721 (pick lists, POST, gate). Ships as a minor version on the closed track; `BELEZNICA_APP_MIN_BUILD` is raised only if the server needs it.
+- **2026-12-15, later the same day:** for the Phase 2 report the owner put executed tasks on the NarcIS 3 PWA (the TRŠCA module on a phone) and motnje on Terenska beležnica, and decided to build nothing yet. This item stays Todo (narcis-vibed NV-717).
+
 ### TB-64 · A record on a hot spot is at the hot spot, not where the warden stood (TB-39 follow-up)
 `✨ Enhancement` · `P2` · `Done` (**v1.21.0+31 rolled out on the Play Closed testing track, confirmed by the owner 2026-11-26**; minimum build 31 since 13:25:05 UTC) · Reporter: owner (2026-11-26) · Updated: 2026-11-26
 - **Problem:** TB-39's rule of 2026-11-25 kept the warden's own position on a linked record. On 2026-11-26 it showed
