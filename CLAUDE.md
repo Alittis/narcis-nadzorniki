@@ -57,3 +57,11 @@ unrelated dead code, say so rather than deleting it. Check an external library's
 against the installed version and its current docs rather than from memory. State
 assumptions; ask when two readings of the request would produce materially
 different work.
+
+## Primož's technical description covers this app too (NV-738)
+
+A change to this app's architecture, sign-in or access, personal data (what it collects, a person-shaped column
+or table), a retention period, a third party or a protection measure also updates narcis-vibed's
+`~/Developer/narcis-vibed/misc/tehnicni-opis-2026-12/tehnicni-opis.html` and rebuilds its PDF in the same task,
+as narcis-vibed's `CLAUDE.md` describes, and is recorded in narcis-vibed's NV-738. The owner sends Primož the
+current PDF once a week; Claude never sends, attaches or uploads it. (Owner, 2026-12-21.)
