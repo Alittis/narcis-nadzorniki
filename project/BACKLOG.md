@@ -22,6 +22,46 @@ field-test feedback (`Vtisi testne aplikacije motenj`).
 
 ## Open
 
+### TB-66 · Unsent records and walks can be lost when the phone's store file is damaged
+`🐞 Bug` · `P1` · `Todo` · Reporter: Claude (2026-12-22, claude general CG-43 gap 5)
+- **Problem:** `LocalStore` (`motenj_store.json`) and `WalksLocalStore` (`walks_store.json`, `active_walk.json`) write
+  the file in place, and their `load()` turns any read error into an empty list, or no walk. The app then starts as if
+  nothing were saved, and the next save writes that over the damaged file. A record or walk not yet sent exists only
+  there, so it is gone, with no message. Queued deletes (TB-2) are gone too, and so are photos still waiting on a
+  record already sent: the record comes back with the next pull, without them.
+- **When:** the app dies (killed by the system, a crash, a flat battery) while the file is being written; or two saves
+  overlap, a longer list and then a shorter one, and the app dies before the next save puts the file right. Nothing
+  puts the saves in a queue: `addRecord` can save while `syncAll` is saving.
+- **Evidence:** in a test harness on the Mac, with the app's own store classes: a file cut 40 characters short loaded
+  as 0 of 5 records, and the next save left only the new one. Two overlapping saves, forced by the test, left the file
+  unreadable in 30 of 60 tries when they started within 0.2 ms of each other (the later save was the shorter one in
+  30 of the 60), and in none when they were 3 ms apart. That proves the mechanism, not how often it happens. No report
+  of vanished records that points here was found in this backlog; a warden would only see an empty list.
+- **Wanted:**
+  1. Write to a temporary file, then rename it, as `WalkTaskHandler._saveActive` already does (ARCHITECTURE,
+     *Active-walk crash safety*). Flush before the rename.
+  2. One save at a time per file.
+  3. A file that cannot be read is never overwritten: set it aside under another name, read what can be read record
+     by record, and tell the warden.
+- **Verify:** tests on the real store classes: a cut file keeps its readable records and stays on the phone; overlapping
+  saves always leave a readable file; stores written by the current version still load.
+- **Ships** as a new app version (Play closed track).
+
+### TB-67 · One malformed record in the server's list stops the whole download, without a message
+`🐞 Bug` · `P3` · `Todo` · Reporter: Claude (2026-12-22, claude general CG-43 gap 5)
+- **Problem:** `fetchRecords`, `fetchWalks` and `fetchWalkPoints` read the answer with unchecked casts. A missing field
+  throws a `TypeError`, and a 200 that is not JSON a `FormatException`. `_pullRemote` and `_pullRemoteWalks` catch only
+  `RemoteApiException`, so the error ends `syncAll` there: a bad walk also stops the records and the hot spots, a bad
+  record the hot spots. The person sees nothing, and TB-59 does not count it.
+- **Not lost:** unsent work goes out before the download, so it still arrives. Shown on the app's own `init()` path with
+  a fake server, 2026-12-22.
+- **Likelihood:** low. The server is ours (narcis-vibed): its database requires every field the phone needs in a record
+  and in a walk (`NOT NULL`), and it refuses a record filed without them.
+- **Wanted:** skip an entry that cannot be read, as `Hotspot.listFromJson` already does, and keep the local copy of it;
+  treat a body that is not a list as a `RemoteApiException`, so that TB-59 counts it.
+- **Careful:** a skipped record must still count as known to the server, or `_mergeRemoteIntoLocal` would drop the
+  phone's copy.
+
 ### TB-65 · Izvedena opravila — record executed land-management tasks from the field (narcis-vibed NV-721, NV-717) · P1 · Todo
 - **Required** (TRŠCA projektna naloga §2.2 app 1, owner 2026-12-15: Terenska beležnica is the report's mobile part, Android only; iOS agreed not built yet): record the date and location of executed tasks (mowing, removing overgrowth, mulching), picking the place from a list or by GPS; record the machine's track to form the polygon of the worked area; add notes and photos; work offline and sync.
 - **Reuse:** the offline queue and sync model (ARCHITECTURE §13), the obhod GPS tracker (§16–17) for the machine track, the photo pipeline (EXIF stripped).
