@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:narcis_nadzorniki/data/safe_file.dart';
 import 'package:narcis_nadzorniki/models/walk.dart';
-import 'package:path_provider/path_provider.dart';
 
 /// Persistent storage for walk-around (obhod) records on the phone.
 ///
@@ -15,59 +15,41 @@ import 'package:path_provider/path_provider.dart';
 ///   captured data. Deleted on `endWalk` (the row is moved into
 ///   `walks_store.json` with `pendingSync=true`).
 class WalksLocalStore {
-  static const _walksFile = 'walks_store.json';
-  static const _activeFile = 'active_walk.json';
+  WalksLocalStore({Future<Directory> Function()? directory})
+      : _walks = SafeFile('walks_store.json', directory: directory),
+        _active = SafeFile(activeFile, directory: directory);
 
-  Future<File> _file(String name) async {
-    final directory = await getApplicationDocumentsDirectory();
-    return File('${directory.path}/$name');
-  }
+  /// Written by the walk recorder's isolate too, see `WalkTaskHandler`.
+  static const activeFile = 'active_walk.json';
 
-  Future<List<Walk>> load() async {
-    try {
-      final file = await _file(_walksFile);
-      if (!await file.exists()) return [];
-      final content = await file.readAsString();
-      if (content.trim().isEmpty) return [];
-      final decoded = jsonDecode(content) as List<dynamic>;
-      return decoded
-          .map((entry) => Walk.fromJson(entry as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return [];
-    }
-  }
+  final SafeFile _walks;
+  final SafeFile _active;
 
-  Future<void> save(List<Walk> items) async {
-    final file = await _file(_walksFile);
-    final data = items.map((item) => item.toJson()).toList();
-    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
-  }
+  /// Whether the last [load] could not read everything (TB-66).
+  bool get damaged => _walks.damaged;
+
+  /// Whether the last [loadActive] found a walk it could not read (TB-66).
+  bool get activeDamaged => _active.damaged;
+
+  Future<List<Walk>> load() => _walks.loadList(Walk.fromJson);
+
+  Future<void> save(List<Walk> items) => _walks.write(
+        encodeStoreList(items.map((item) => item.toJson()).toList()),
+      );
 
   /// Reads the in-progress walk if one is on disk. Returns null when no
   /// active walk file exists or it's malformed (don't fail the app on a
-  /// corrupted snapshot — just start fresh).
-  Future<Walk?> loadActive() async {
-    try {
-      final file = await _file(_activeFile);
-      if (!await file.exists()) return null;
-      final content = await file.readAsString();
-      if (content.trim().isEmpty) return null;
-      return Walk.fromJson(jsonDecode(content) as Map<String, dynamic>);
-    } catch (_) {
-      return null;
-    }
-  }
+  /// corrupted snapshot — set it aside and start fresh).
+  Future<Walk?> loadActive() => _active.loadObject(Walk.fromJson);
 
-  Future<void> saveActive(Walk walk) async {
-    final file = await _file(_activeFile);
-    await file.writeAsString(jsonEncode(walk.toJson()));
-  }
+  Future<void> saveActive(Walk walk) =>
+      _active.write(jsonEncode(walk.toJson()));
 
-  Future<void> clearActive() async {
-    final file = await _file(_activeFile);
-    if (await file.exists()) {
-      await file.delete();
-    }
+  Future<void> clearActive() => _active.delete();
+
+  /// Deletes set-aside and temporary files, for a logout.
+  Future<void> deleteLeftovers() async {
+    await _walks.deleteLeftovers();
+    await _active.deleteLeftovers();
   }
 }

@@ -149,6 +149,10 @@ from six sites in [lib/state/app_state.dart](../lib/state/app_state.dart):
 - `_sendAndMarkSynced` — failures with the wrapped `RemoteApiException` (HTTP
   status code or underlying network cause).
 
+Lines prefixed `[store]` (TB-66) come from [lib/data/safe_file.dart](../lib/data/safe_file.dart) and appear only when a
+store file could not be read in full at start-up: how many entries were read, and whether the warden was told
+(`damaged=true`). They never quote the file's content.
+
 To follow them on a connected device:
 ```bash
 flutter run -d <device_id>

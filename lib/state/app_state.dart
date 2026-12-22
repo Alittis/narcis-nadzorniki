@@ -65,6 +65,9 @@ class AppState extends ChangeNotifier {
   // user. Handed over once by [takeLostPhotos].
   int _lostPhotoCount = 0;
   final List<Disturbance> _lostPhotoRecords = [];
+  // TB-66: store files found damaged at start-up, not yet shown to the user.
+  // Handed over once by [takeDamagedStores].
+  DamagedStores _damagedStores = const DamagedStores();
   bool _offlineOverride = false;
   bool _isSyncing = false;
   ConnectivityResult _connectivityResult = ConnectivityResult.none;
@@ -249,6 +252,10 @@ class AppState extends ChangeNotifier {
     _lastObservers = [];
     await _localStore.save(_records);
     await _walksStore.save(_walks);
+    // TB-66: set-aside copies of a damaged store hold the same data.
+    await _localStore.deleteLeftovers();
+    await _walksStore.deleteLeftovers();
+    _damagedStores = const DamagedStores();
     await _photoStorage.deleteAll();
     await _tezave.clear();
     // TB-39: org-scoped; the next account may be another org's.
@@ -351,6 +358,14 @@ class AppState extends ChangeNotifier {
     return lost;
   }
 
+  /// TB-66: the store files that could not be read in full at start-up, so the
+  /// user is told once. A second call returns nothing.
+  DamagedStores takeDamagedStores() {
+    final damaged = _damagedStores;
+    _damagedStores = const DamagedStores();
+    return damaged;
+  }
+
   /// TB-45: the same work as [pendingPushCount], broken down for the logout
   /// warning, plus a walk still being recorded — which is not in `_walks` yet,
   /// so the badge never counts it, but [logout] discards it all the same.
@@ -398,6 +413,14 @@ class AppState extends ChangeNotifier {
       // but the file exists (e.g. app fully killed), restart the service
       // — the handler will pick up the buffer from the file.
       final restored = await _walksStore.loadActive();
+      _damagedStores = DamagedStores(
+        records: _localStore.damaged,
+        walks: _walksStore.damaged,
+        activeWalk: _walksStore.activeDamaged,
+      );
+      if (_damagedStores.walks || _damagedStores.activeWalk) {
+        await _unlinkFromLostWalks(restored?.id);
+      }
       if (restored != null) {
         _activeWalk = restored;
         _activePoints = restored.points;
@@ -1374,6 +1397,19 @@ class AppState extends ChangeNotifier {
     await _unlinkFromDiscardedWalk(id);
   }
 
+  /// TB-66: a walk that could not be read back never reaches the server
+  /// either, so its unsent records go without it, as after a discard (TB-55).
+  Future<void> _unlinkFromLostWalks(String? activeWalkId) async {
+    final known = {activeWalkId, null, for (final w in _walks) w.id};
+    final lost = {
+      for (final r in _records)
+        if (r.pendingSync && !known.contains(r.obhodId)) r.obhodId!,
+    };
+    for (final id in lost) {
+      await _unlinkFromDiscardedWalk(id);
+    }
+  }
+
   /// TB-55: a discarded walk never reaches the server, so a record still
   /// pointing at it would fail the walk FK on every POST, for ever. The
   /// records captured during it stay, as ordinary records with no walk, and
@@ -1690,6 +1726,24 @@ class LostPhotos {
   final List<Disturbance> records;
 
   bool get isEmpty => photos == 0;
+}
+
+/// Store files that could not be read in full at start-up (TB-66). See
+/// [AppState.takeDamagedStores].
+class DamagedStores {
+  const DamagedStores({
+    this.records = false,
+    this.walks = false,
+    this.activeWalk = false,
+  });
+
+  final bool records;
+  final bool walks;
+
+  /// The walk that was being recorded, or was paused.
+  final bool activeWalk;
+
+  bool get isEmpty => !records && !walks && !activeWalk;
 }
 
 extension<T> on Iterable<T> {

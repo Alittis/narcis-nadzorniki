@@ -1,0 +1,108 @@
+[
+  {
+    "id": "rec-1",
+    "latitude": 46.050999999999995,
+    "longitude": 14.5,
+    "locationAccuracy": "Natančna",
+    "observedAt": "2026-12-01T08:01:00.000Z",
+    "types": [
+      {
+        "groupCode": "G",
+        "groupName": "Skupina",
+        "typeCode": "T",
+        "typeName": "Odlaganje odpadkov"
+      }
+    ],
+    "description": "Opis 1: \"narekovaji\", { oklepaji }, ]\nnova vrstica, čšž",
+    "photos": [],
+    "observers": [
+      "Testna oseba"
+    ],
+    "actionTaken": "Brez",
+    "legalBasis": null,
+    "caseStatus": "Odprto",
+    "pendingSync": false,
+    "pendingDelete": false,
+    "createdAt": "2026-12-01T09:01:00.000Z",
+    "proposedType": null,
+    "createdBy": "warden@gov.si",
+    "obhodId": null,
+    "reviewedBy": null,
+    "reviewedAt": null,
+    "impacts": [],
+    "hotspotId": null
+  },
+  {
+    "id": "rec-2",
+    "latitude": 46.052,
+    "longitude": 14.5,
+    "locationAccuracy": "Natančna",
+    "observedAt": "2026-12-01T08:02:00.000Z",
+    "types": [
+      {
+        "groupCode": "G",
+        "groupName": "Skupina",
+        "typeCode": "T",
+        "typeName": "Odlaganje odpadkov"
+      }
+    ],
+    "description": "Opis 2: \"narekovaji\", { oklepaji }, ]\nnova vrstica, čšž",
+    "photos": [
+      {
+        "id": "foto-2",
+        "mimeType": "image/jpeg",
+        "localPath": "/x/foto-2.jpg",
+        "pendingUpload": true
+      }
+    ],
+    "observers": [
+      "Testna oseba"
+    ],
+    "actionTaken": "Brez",
+    "legalBasis": null,
+    "caseStatus": "Odprto",
+    "pendingSync": true,
+    "pendingDelete": false,
+    "createdAt": "2026-12-01T09:02:00.000Z",
+    "proposedType": null,
+    "createdBy": "warden@gov.si",
+    "obhodId": null,
+    "reviewedBy": null,
+    "reviewedAt": null,
+    "impacts": [],
+    "hotspotId": null
+  },
+  {
+    "id": "rec-3",
+    "latitude": 46.053,
+    "longitude": 14.5,
+    "locationAccuracy": "Natančna",
+    "observedAt": "2026-12-01T08:03:00.000Z",
+    "types": [
+      {
+        "groupCode": "G",
+        "groupName": "Skupina",
+        "typeCode": "T",
+        "typeName": "Odlaganje odpadkov"
+      }
+    ],
+    "description": "Opis 3: \"narekovaji\", { oklepaji }, ]\nnova vrstica, čšž",
+    "photos": [],
+    "observers": [
+      "Testna oseba"
+    ],
+    "actionTaken": "Brez",
+    "legalBasis": null,
+    "caseStatus": "Odprto",
+    "pendingSync": true,
+    "pendingDelete": false,
+    "createdAt": "2026-12-01T09:03:00.000Z",
+    "proposedType": null,
+    "createdBy": "warden@gov.si",
+    "obhodId": null,
+    "reviewedBy": null,
+    "reviewedAt": null,
+    "impacts": [],
+    "hotspotId": null
+  }
+]

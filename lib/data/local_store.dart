@@ -1,39 +1,24 @@
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:narcis_nadzorniki/data/safe_file.dart';
 import 'package:narcis_nadzorniki/models/disturbance.dart';
-import 'package:path_provider/path_provider.dart';
 
+/// The records on the phone, unsent ones included (see [SafeFile]).
 class LocalStore {
-  static const _fileName = 'motenj_store.json';
+  LocalStore({Future<Directory> Function()? directory})
+      : _file = SafeFile('motenj_store.json', directory: directory);
 
-  Future<File> _file() async {
-    final directory = await getApplicationDocumentsDirectory();
-    return File('${directory.path}/$_fileName');
-  }
+  final SafeFile _file;
 
-  Future<List<Disturbance>> load() async {
-    try {
-      final file = await _file();
-      if (!await file.exists()) {
-        return [];
-      }
-      final content = await file.readAsString();
-      if (content.trim().isEmpty) {
-        return [];
-      }
-      final decoded = jsonDecode(content) as List<dynamic>;
-      return decoded
-          .map((entry) => Disturbance.fromJson(entry as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return [];
-    }
-  }
+  /// Whether the last [load] could not read everything (TB-66).
+  bool get damaged => _file.damaged;
 
-  Future<void> save(List<Disturbance> items) async {
-    final file = await _file();
-    final data = items.map((item) => item.toJson()).toList();
-    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
-  }
+  Future<List<Disturbance>> load() => _file.loadList(Disturbance.fromJson);
+
+  Future<void> save(List<Disturbance> items) => _file.write(
+        encodeStoreList(items.map((item) => item.toJson()).toList()),
+      );
+
+  /// Deletes set-aside and temporary files, for a logout.
+  Future<void> deleteLeftovers() => _file.deleteLeftovers();
 }

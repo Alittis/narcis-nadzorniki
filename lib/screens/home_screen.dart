@@ -24,6 +24,7 @@ import 'package:narcis_nadzorniki/services/place_search_service.dart';
 import 'package:narcis_nadzorniki/services/track_polish.dart';
 import 'package:narcis_nadzorniki/state/app_state.dart';
 import 'package:narcis_nadzorniki/widgets/basemap.dart';
+import 'package:narcis_nadzorniki/widgets/damaged_stores_dialog.dart';
 import 'package:narcis_nadzorniki/widgets/hotspot_sheet.dart';
 import 'package:narcis_nadzorniki/widgets/lost_photos_dialog.dart';
 import 'package:narcis_nadzorniki/widgets/motnje_filter_sheet.dart';
@@ -143,7 +144,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // screen is open. Checked after the first frame too, for one dropped
     // before this screen existed.
     _appState = context.read<AppState>()..addListener(_tellLostPhotos);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _tellLostPhotos());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tellLostPhotos();
+      _tellDamagedStores();
+    });
+  }
+
+  /// TB-66: only start-up finds a damaged store, before this screen exists.
+  void _tellDamagedStores() {
+    if (!mounted) return;
+    final damaged = _appState.takeDamagedStores();
+    if (!damaged.isEmpty) showDamagedStoresDialog(context, damaged);
   }
 
   void _tellLostPhotos() {

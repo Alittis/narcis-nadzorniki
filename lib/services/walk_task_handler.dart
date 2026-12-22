@@ -8,6 +8,8 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:narcis_nadzorniki/data/safe_file.dart';
+import 'package:narcis_nadzorniki/data/walks_local_store.dart';
 import 'package:narcis_nadzorniki/models/walk.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -33,7 +35,10 @@ void walkStartCallback() {
 /// the main isolate dies the moment the screen turns off; the FGS isolate
 /// here is what's keeping the location stream alive.
 class WalkTaskHandler extends TaskHandler {
-  static const _activeFile = 'active_walk.json';
+  /// TB-66: each accepted point is flushed to the disk, so a phone that dies
+  /// mid-walk (a flat battery in the cold) keeps the track. The temporary name
+  /// is this isolate's own: the app writes the same file, through `.new`.
+  final _store = SafeFile(WalksLocalStore.activeFile, temporary: 'tmp');
 
   // Filter thresholds. Staleness/accuracy carried over from the previous
   // in-main-isolate filter: OS-cached "phantom" fixes after a screen-off
@@ -156,7 +161,7 @@ class WalkTaskHandler extends TaskHandler {
       points: [...walk.points, point],
     );
     _walk = updated;
-    await _saveActive(updated);
+    await _store.write(jsonEncode(updated.toJson()));
     sendPort?.send({'type': 'tick', 'point': point.toJson()});
   }
 
@@ -172,16 +177,9 @@ class WalkTaskHandler extends TaskHandler {
     }
   }
 
-  Future<void> _saveActive(Walk walk) async {
-    final file = await _file();
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(walk.toJson()));
-    await tmp.rename(file.path);
-  }
-
   Future<File> _file() async {
     final directory = await getApplicationDocumentsDirectory();
-    return File('${directory.path}/$_activeFile');
+    return File('${directory.path}/${WalksLocalStore.activeFile}');
   }
 
   static double _haversineMeters(

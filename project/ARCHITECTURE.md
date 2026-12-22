@@ -506,7 +506,25 @@ sets `allowBackup="false"` plus `dataExtractionRules`, with every domain exclude
 a backup made by the v1.18.0+28 source was not restored into the new build either. Backups that earlier builds already
 placed in a Google account are not deleted by this change.
 
-**Logout guards unsent work (TB-45).** `AppState.logout()` wipes both local stores, the active walk and
+**The store files survive a crash (TB-66).** `motenj_store.json`, `walks_store.json` and `active_walk.json` hold work
+that may exist nowhere else. All three go through `SafeFile` ([lib/data/safe_file.dart](../lib/data/safe_file.dart)):
+- **Writing:** to `<file>.new`, flushed, then renamed over the old file, so the file is always the old content or the
+  new. Writes, reads and deletes of one file run one at a time in call order; without that, an older list could land
+  after a newer one. The walk recorder's isolate has its own queue and its own temporary name, `active_walk.json.tmp`.
+- **Reading a damaged list:** entry by entry. What can be read becomes the file's content again, after a copy of the
+  damaged file is put beside it as `<file>.damaged-<time>`. An empty file counts as damaged: that is what a process
+  killed mid-write used to leave. A damaged active walk is set aside whole; its track is not recovered.
+- **Telling the warden:** `AppState.takeDamagedStores`, shown once by `HomeScreen`
+  ([lib/widgets/damaged_stores_dialog.dart](../lib/widgets/damaged_stores_dialog.dart)).
+- **Records of a lost walk** are unlinked at start-up and go out without it: the server answers 500 to a record that
+  names a walk it does not have, for ever.
+- **A whole list followed by the end of an older one** (overlapping saves up to v1.21.0+31) is read up to its closing
+  bracket and the rest is dropped, with a log line only. The rest can in rare cases hold an unsent record, but nothing
+  in the file tells it from a deleted record or from the previous account's data after a logout.
+- The set-aside copies cannot be read off a release build (no backup, no `run-as`). They are deleted at logout.
+The other stores (hot spots, failure counts, map settings) refill by themselves and are written in place.
+
+**Logout guards unsent work (TB-45).** `AppState.logout()` wipes both local stores with their set-aside copies, the active walk and
 (TB-49) every photo file under `<docs>/disturbance_photos/` (`PhotoStorage.deleteAll`), so the next user
 of the device never sees the previous user's data. Unsent work goes with them. *Odjava*
 is therefore a `LogoutTile` ([lib/widgets/logout_tile.dart](../lib/widgets/logout_tile.dart)), and it:
@@ -807,7 +825,7 @@ All rejections are sent to the main isolate as `{type: 'log', message: 'reject: 
 
 **Gap-split into segments (TB-22, 2026-06-23).** A walk used to draw as a *single* `Polyline` through every surviving point, so any gap between consecutive points rendered as a dead-straight bridge — most visibly when a warden walked *and* drove: the old capture speed cap (TB-21) rejected every driving fix, leaving a hole that the line bridged with a kilometre-long "spike." `polishTrackSegments` now splits the survivors into separate polylines wherever two consecutive kept fixes jump **> 200 m** (`kTrackGapSplitMeters`) and smooths each segment independently; both render sites draw one `Polyline` per segment ([walk_detail_screen.dart](../lib/screens/walk_detail_screen.dart), [home_screen.dart](../lib/screens/home_screen.dart) `_buildPolylines`). The threshold is **distance-based, not time-based** on purpose: a stationary stop emits no fixes (`distanceFilter` 5 m) yet its bracketing points are metres apart, so it stays one segment, while a real drive samples at ~36 m steps even at 130 km/h — well under the cut. Missing spans are left as honest breaks, never bridged. The flat `polishTrack` is retained as a no-split wrapper for the unit tests. Unit-tested in [test/track_polish_test.dart](../test/track_polish_test.dart).
 
-**Active-walk crash safety.** The growing point buffer is flushed to `<docs>/active_walk.json` on every accepted tick by the handler isolate, with an atomic temp-file-rename write. On `AppState.init()` the file is loaded; if present, the walk resumes (FGS reattach if running, restart if not). The file is deleted only on a clean `endWalk` / `cancelWalk` / `logout`.
+**Active-walk crash safety.** The growing point buffer is written to `<docs>/active_walk.json` on every accepted tick by the handler isolate, through `SafeFile` (§13, TB-66): a temporary file, flushed to the disk, then renamed. The flush costs one disk sync per accepted point; it is there for a phone that dies mid-walk, such as a flat battery in the cold. On `AppState.init()` the file is loaded; if present, the walk resumes (FGS reattach if running, restart if not). The file is deleted only on a clean `endWalk` / `cancelWalk` / `logout`.
 
 **Sync ordering.** `syncAll` drains pending walks first, then disturbances, then photos, then pulls remote walks + remote disturbances. The walks-first ordering exists so that a freshly-stopped walk and a disturbance captured during it (both `pendingSync=true`) push in the right order — the FK on `TB_MOTNJE.OBHOD_ID` would otherwise fail with ORA-02291 (§16).
 

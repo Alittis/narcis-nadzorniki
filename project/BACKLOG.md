@@ -23,29 +23,46 @@ field-test feedback (`Vtisi testne aplikacije motenj`).
 ## Open
 
 ### TB-66 · Unsent records and walks can be lost when the phone's store file is damaged
-`🐞 Bug` · `P1` · `Todo` · Reporter: Claude (2026-12-22, claude general CG-43 gap 5)
-- **Problem:** `LocalStore` (`motenj_store.json`) and `WalksLocalStore` (`walks_store.json`, `active_walk.json`) write
-  the file in place, and their `load()` turns any read error into an empty list, or no walk. The app then starts as if
-  nothing were saved, and the next save writes that over the damaged file. A record or walk not yet sent exists only
-  there, so it is gone, with no message. Queued deletes (TB-2) are gone too, and so are photos still waiting on a
-  record already sent: the record comes back with the next pull, without them.
-- **When:** the app dies (killed by the system, a crash, a flat battery) while the file is being written; or two saves
-  overlap, a longer list and then a shorter one, and the app dies before the next save puts the file right. Nothing
-  puts the saves in a queue: `addRecord` can save while `syncAll` is saving.
-- **Evidence:** in a test harness on the Mac, with the app's own store classes: a file cut 40 characters short loaded
-  as 0 of 5 records, and the next save left only the new one. Two overlapping saves, forced by the test, left the file
-  unreadable in 30 of 60 tries when they started within 0.2 ms of each other (the later save was the shorter one in
-  30 of the 60), and in none when they were 3 ms apart. That proves the mechanism, not how often it happens. No report
-  of vanished records that points here was found in this backlog; a warden would only see an empty list.
-- **Wanted:**
-  1. Write to a temporary file, then rename it, as `WalkTaskHandler._saveActive` already does (ARCHITECTURE,
-     *Active-walk crash safety*). Flush before the rename.
-  2. One save at a time per file.
-  3. A file that cannot be read is never overwritten: set it aside under another name, read what can be read record
-     by record, and tell the warden.
-- **Verify:** tests on the real store classes: a cut file keeps its readable records and stays on the phone; overlapping
-  saves always leave a readable file; stores written by the current version still load.
-- **Ships** as a new app version (Play closed track).
+`🐞 Bug` · `P1` · `Doing` (fixed on `main` 2026-12-22, **not released**: ships with the next version) · Reporter: Claude (2026-12-22, claude general CG-43 gap 5)
+- **Problem (up to v1.21.0+31):** `LocalStore` (`motenj_store.json`) and `WalksLocalStore` (`walks_store.json`,
+  `active_walk.json`) write the file in place, and their `load()` turns any read error into an empty list, or no walk.
+  The app then starts as if nothing were saved, and the next save writes that over the damaged file. A record or walk
+  not yet sent exists only there, so it is gone, with no message. Queued deletes (TB-2) are gone too, and so are photos
+  still waiting on a record already sent: the record comes back with the next pull, without them.
+- **When:** the app dies before the next save puts the file right, and
+  1. it died while the file was being written; or
+  2. two saves overlapped and the later list was the shorter one, which leaves the end of the longer one after it; or
+  3. two saves overlapped and the older list landed last. The file can then be whole, with the new record missing.
+- **Evidence:**
+  - **Android emulator, 2026-12-22:** a process killed 24 times while saving without a pause. Written the old way, the
+    file was broken 7 times, each time empty; through the new store, never.
+  - **Mac, the old stores, overlaps in the app's own order (a new record added during another save), about 58,600
+    tries:** the older list landed last 226 times (0.6% with 1 record, 0.07% with 20). In 222 the new record was only in
+    the text after the list, and in 4 it was gone.
+  - These prove the mechanism, not how often it happens to wardens: the tests save without a pause or start two saves at
+    once. No report of vanished records that points here was found in this backlog.
+- **Fixed:** ARCHITECTURE §13, *The store files survive a crash*. Also found and fixed on the way: records of a walk
+  that could not be read would have been refused by the server for ever (500), so they now go without it, as TB-55 does.
+- **Decided by Claude, open to change:** the text after a whole list is dropped, not searched for unsent records, because
+  a deleted record or the previous account's data looks the same there. This matters once, for a file left by an older
+  version; the new store cannot produce one.
+- **Also Claude's decision:** after a damaged walk list, an unsent record whose walk is no longer on the phone is unlinked
+  at start-up, without asking the server. If that walk had in fact been sent, the record arrives but loses its link to it.
+  The hot-spot rule (TB-39: only the server's answer unlinks) is stricter; here the server's answer is a 500 for ever.
+- **Proof:** 25 new tests on the real stores (suite 370 passed + 1 skipped), 13 of the first 16 failing against the old
+  code; 21 rules of the fix broken one at a time: 20 caught, and the last one after a test was added for it. `test/fixtures/stores/` holds files written by the v1.21.0+31
+  stores. Android emulator, debug build against a local stub: a cut records file and a cut active walk (3 readable
+  records sent, the notice shown), an empty file, a walk of 40 points killed midway and restored whole, and a logout that
+  leaves no copy. A walk ended 12 times and paused 12 times with a point arriving every 15 ms: none came back, no pause
+  was lost. The recorder ran in its real service with simulated positions, not GPS. The stub and test programs are
+  in gitignored `misc/tb66-check/`.
+- **Not tested:** a real phone, a power cut (the flush is there for it), iOS, and a long walk: every point rewrites and
+  flushes the whole walk, so a drive of thousands of points costs the most.
+- **Primož's technical description (narcis-vibed NV-738):** no change needed. It says local data is deleted at logout,
+  and that holds for the set-aside copies too.
+- **To close:** release as a new version on the Play closed track, then check on the A56 that records and a walk saved by
+  the old version are still there after the update, and record one long drive (size of the
+  track, battery, no gaps).
 
 ### TB-67 · One malformed record in the server's list stops the whole download, without a message
 `🐞 Bug` · `P3` · `Todo` · Reporter: Claude (2026-12-22, claude general CG-43 gap 5)
@@ -61,6 +78,14 @@ field-test feedback (`Vtisi testne aplikacije motenj`).
   treat a body that is not a list as a `RemoteApiException`, so that TB-59 counts it.
 - **Careful:** a skipped record must still count as known to the server, or `_mergeRemoteIntoLocal` would drop the
   phone's copy.
+
+### TB-68 · Write `project/DESIGN.md`: this app has a UI and no design system on paper
+`🔧 Chore` · `P3` · `Todo` · Reporter: Claude (2026-12-22, noticed in TB-66)
+- **Problem:** the owner's global rule (2026-11-30) asks every app with a UI for a `project/DESIGN.md`. This one has none;
+  its UI rules are spread over ARCHITECTURE §10.3, §14, §15 and the code.
+- **Wanted:** from the `repo-bootstrap` template: surfaces, colours and markers, the shared widgets (dialogs, sheets,
+  filter pills), the wording rules (vikanje, *Razumem* on a notice), the owner's standing decisions, the accessibility
+  floor (large text on a small phone, tested since TB-43). Then name it in `CLAUDE.md`'s list.
 
 ### TB-65 · Izvedena opravila — record executed land-management tasks from the field (narcis-vibed NV-721, NV-717) · P1 · Todo
 - **Required** (TRŠCA projektna naloga §2.2 app 1, owner 2026-12-15: Terenska beležnica is the report's mobile part, Android only; iOS agreed not built yet): record the date and location of executed tasks (mowing, removing overgrowth, mulching), picking the place from a list or by GPS; record the machine's track to form the polygon of the worked area; add notes and photos; work offline and sync.
